@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProjectPeople } from "@/components/community/project-people";
 import { KanbanBoard } from "@/components/kanban/board";
 import { Chip } from "@/components/ui/chip";
 import { PROJECTS, getProject } from "@/lib/seed/projects";
@@ -60,7 +61,11 @@ export default async function ProjectPage({
         </div>
       </header>
 
-      <section className="mt-10">
+      <section className="mt-10 border-t border-line pt-8">
+        <ProjectPeople projectId={project.id} />
+      </section>
+
+      <section className="mt-10 border-t border-line pt-8">
         <h2 className="font-display text-xl">Board</h2>
         <p className="mt-1 text-sm text-ink-2">
           Drag a card between columns, or use the menu on each card. Cards in

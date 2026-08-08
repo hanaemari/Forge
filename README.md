@@ -7,8 +7,13 @@ experience people already have into project-ready skills, matches them with
 small pieces of real project work, and turns finished work into visible proof
 that unlocks bigger engagements.
 
-The loop: **past experience → translated skills → relevant micro-task →
-completion → reputation → larger task → job opportunity.**
+The loop: **past experience → translated skills → join a project team → learn
+from someone who's done similar work → complete reps → earn team trust → take on
+more responsibility → help the next newcomer.**
+
+Community here comes from shared work, not social networking: no chat, no DMs,
+no feeds, no followers. Everything a person knows stays attached to the task
+they learned it on.
 
 ## Running it
 
@@ -28,15 +33,39 @@ on seeded data.
    customer issues / rushes / inventory)
 3. `/translate` — "You said → Forge sees → You're ready for"
 4. `/deck` — swipe deck. Right-swipe **Review AI-generated support responses**
-5. `/reps` — the owner accepts, then **Start rep** → do the actual review →
+5. `/reps` — the owner accepts. Before starting, hit **Ask Andre how they
+   approached it** — Andre has 4 QA reps like this one. Pick a question, read
+   the answer, close.
+6. **Start rep** — Andre's tip is already on the card. Do the review →
    **Submit rep**
-6. Badge earned, `1 / 3 Micro tasks toward Short projects`
-7. `/profile` → **Skip ahead a few weeks** (demo control) → Short projects
-   unlock, then Sprint invite appears
-8. `/projects/p-localloop` — the owner-side Kanban, where a picked worker shows
-   up as *Claimed by Maya · 2h ago*
+7. Completion: **Andre left you a signal** (Good judgment · Strong
+   follow-through), **Contributor → Teammate**, First Rep badge,
+   `1 / 3 Micro tasks toward Short projects`
+8. **Leave something for the next person** → tap a suggested tip → *Your tip is
+   on the card now*
+9. `/profile` — community ladder, *Teammates say*, *Knowledge shared*. Then
+   **Skip ahead a few weeks** → Short + Sprint unlock, **Project Lead**, Sprint
+   invite ("Andre put your name forward")
+10. `/projects/p-localloop` — **People on this project (3)**: you, Andre, Priya,
+    with what each is on right now, plus activity derived from the board
+    (*You left a tip…*, *Priya claimed…*)
 
 `/profile` → **Reset demo** puts everything back.
+
+## Community layer
+
+Five additions, all on the existing seed + Zustand architecture:
+
+| Feature | Where | What it demonstrates |
+|---|---|---|
+| **Learn From** | rep runner, `/reps` rows | Recognition-based Q&A recorded by someone who finished similar reps. Not messaging — nobody is waiting on a reply. |
+| **People on this project** | `/projects/[id]` | Projects read as teams: specialty, reps, level, current task, plus derived activity. |
+| **Team signals** | completion modal, `/profile` | No stars. Deterministic per task, attributed to a teammate. |
+| **Community progression** | `/profile` | Contributor → Teammate → Project Lead → Guide, separate from S/M/L. |
+| **Knowledge handoff** | after completion | "What would have helped you before starting?" → the tip lands on the task card for the next person. |
+
+Level rules live in `RULES` in `src/lib/community.ts` — four thresholds, no
+scoring model.
 
 ## Stack
 
@@ -67,10 +96,12 @@ src/
     projects/[id]/           project mission + Kanban
     api/translate/route.ts   validates input, calls the translation service
   components/
-    deck/  kanban/  onboarding/  profile/  reps/  ui/
+    community/  deck/  kanban/  onboarding/  profile/  reps/  ui/
   lib/
     ai/         translate.ts (service) · skill-map.ts · provider.ts (optional LLM)
     seed/       users · projects · tasks · badges · experiences · claims · clock
+                community (contributors) · insights · tips · signals
+    community.ts levels, veteran lookup, tips-on-task, derived activity
     matching.ts scoring + the "why you're a fit" copy
     reputation.ts counts, tier unlocks, badge rules
     store.ts    persisted client state

@@ -2,12 +2,12 @@
 
 import { GripVertical } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
+import { TimeAgo } from "@/components/ui/time-ago";
 import { TierBadge } from "@/components/ui/tier";
 import { SEEDED_CLAIMS } from "@/lib/seed/claims";
 import { DEMO_WORKER } from "@/lib/seed/users";
 import { useForge } from "@/lib/store";
 import type { Task, TaskStatus } from "@/lib/types";
-import { timeAgo } from "@/lib/utils";
 
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "backlog", label: "Backlog" },
@@ -66,7 +66,7 @@ export function KanbanCard({
       {status === "in_progress" && claim ? (
         <p className="mt-2 pl-6 text-xs font-semibold text-ink-2">
           <span aria-hidden>{claim.avatar}</span> Claimed by {claim.workerName} ·{" "}
-          {timeAgo(claim.claimedAt)}
+          <TimeAgo iso={claim.claimedAt} />
         </p>
       ) : null}
 

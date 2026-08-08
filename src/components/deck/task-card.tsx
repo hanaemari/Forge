@@ -1,4 +1,6 @@
 import { Clock, MapPin, Sparkles } from "lucide-react";
+import { TaskCommunityBar } from "@/components/community/task-community-bar";
+import { TipCallout } from "@/components/community/tip-callout";
 import { Chip } from "@/components/ui/chip";
 import { TierBadge } from "@/components/ui/tier";
 import type { MatchResult } from "@/lib/matching";
@@ -30,7 +32,12 @@ export function TaskCard({ match }: { match: MatchResult }) {
         <TierBadge size={task.size} className="ml-auto shrink-0" />
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-5">
+        <div className="grid gap-1.5 rounded-xl bg-paper-2/70 px-3 py-2">
+          <TaskCommunityBar task={task} bare />
+          <TipCallout taskId={task.id} compact />
+        </div>
+
         <h2 className="font-display text-[clamp(1.5rem,4.5vw,2rem)] leading-[1.05]">
           {task.title}
         </h2>

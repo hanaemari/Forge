@@ -2,13 +2,18 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { peopleOnProject, veteranForTask } from "@/lib/community";
 import type { CompletionRecord } from "@/lib/reputation";
+import { signalsForTask } from "@/lib/seed/signals";
 import { getTask } from "@/lib/seed/tasks";
 import type {
   Application,
   ApplicationStatus,
   ExperienceType,
+  Task,
   TaskStatus,
+  TeamSignalAward,
+  Tip,
   TranslationResult,
 } from "@/lib/types";
 import { todayKey } from "@/lib/utils";
@@ -30,11 +35,22 @@ export interface ExperienceSelection {
   responsibilities: string[];
 }
 
+/** Whichever teammate is best placed to have watched this work land. */
+function signalSourceFor(task: Task): string {
+  const veteran = veteranForTask(task);
+  if (veteran) return veteran.contributor.id;
+  return peopleOnProject(task.project_id)[0]?.id ?? "c-luis";
+}
+
 interface ForgeState {
   experience: ExperienceSelection | null;
   translation: TranslationResult | null;
   applications: Application[];
   completions: CompletionRecord[];
+  /** Signals teammates left on the worker's completed reps. */
+  signals: TeamSignalAward[];
+  /** Knowledge the worker left attached to tasks. */
+  tips: Tip[];
   /** Task ids the worker has already judged, so the deck never repeats. */
   passed: string[];
   pickDate: string;
@@ -48,6 +64,7 @@ interface ForgeState {
   applyToTask: (taskId: string) => Application | null;
   setApplicationStatus: (id: string, status: ApplicationStatus) => void;
   completeTask: (taskId: string) => void;
+  leaveTip: (taskId: string, text: string) => void;
   moveTask: (taskId: string, status: TaskStatus) => void;
   fastForward: () => void;
   reset: () => void;
@@ -58,6 +75,8 @@ const EMPTY = {
   translation: null,
   applications: [] as Application[],
   completions: [] as CompletionRecord[],
+  signals: [] as TeamSignalAward[],
+  tips: [] as Tip[],
   passed: [] as string[],
   pickDate: todayKey(),
   picksToday: 0,
@@ -127,15 +146,40 @@ export const useForge = create<ForgeState>()(
           if (state.completions.some((entry) => entry.taskId === taskId)) {
             return state;
           }
+          const task = getTask(taskId);
           const completedAt = new Date().toISOString();
+          const awarded = task
+            ? signalsForTask(task, signalSourceFor(task))
+            : [];
+
           return {
             completions: [...state.completions, { taskId, completedAt }],
+            signals: [...state.signals, ...awarded],
             applications: state.applications.map((app) =>
               app.task_id === taskId
                 ? { ...app, status: "completed", completed_at: completedAt }
                 : app,
             ),
             statusOverrides: { ...state.statusOverrides, [taskId]: "done" },
+          };
+        }),
+
+      leaveTip: (taskId, text) =>
+        set((state) => {
+          const trimmed = text.trim();
+          if (!trimmed) return state;
+          if (state.tips.some((tip) => tip.task_id === taskId)) return state;
+          return {
+            tips: [
+              ...state.tips,
+              {
+                id: `tip-you-${taskId}`,
+                author_id: "u-maya",
+                task_id: taskId,
+                text: trimmed,
+                created_at: new Date().toISOString(),
+              },
+            ],
           };
         }),
 
@@ -150,21 +194,25 @@ export const useForge = create<ForgeState>()(
             state.completions.map((entry) => entry.taskId),
           );
           const added: CompletionRecord[] = [];
+          const awarded: TeamSignalAward[] = [];
           const overrides = { ...state.statusOverrides };
 
           FAST_FORWARD_TASK_IDS.forEach((taskId, index) => {
-            if (existing.has(taskId) || !getTask(taskId)) return;
+            const task = getTask(taskId);
+            if (existing.has(taskId) || !task) return;
             added.push({
               taskId,
               completedAt: new Date(
                 Date.now() - (FAST_FORWARD_TASK_IDS.length - index) * 86_400_000,
               ).toISOString(),
             });
+            awarded.push(...signalsForTask(task, signalSourceFor(task)));
             overrides[taskId] = "done";
           });
 
           return {
             completions: [...state.completions, ...added],
+            signals: [...state.signals, ...awarded],
             statusOverrides: overrides,
           };
         }),
@@ -173,7 +221,12 @@ export const useForge = create<ForgeState>()(
     }),
     {
       name: "forge-demo-v1",
-      version: 1,
+      version: 2,
+      migrate: (persisted) => ({
+        // v1 stores predate the community layer.
+        ...EMPTY,
+        ...(persisted as object),
+      }),
     },
   ),
 );

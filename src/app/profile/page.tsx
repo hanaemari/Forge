@@ -1,13 +1,17 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Sparkles } from "lucide-react";
+import { Lightbulb, Sparkles } from "lucide-react";
 import { useMemo } from "react";
+import { LevelLadder } from "@/components/community/level-ladder";
 import { DemoControls } from "@/components/profile/demo-controls";
+import { TeammateSignals } from "@/components/profile/teammate-signals";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { RepPips } from "@/components/ui/progress";
 import { TierBadge } from "@/components/ui/tier";
+import { TimeAgo } from "@/components/ui/time-ago";
+import { computeCommunity } from "@/lib/community";
 import { computeReputation, SIZE_LABELS } from "@/lib/reputation";
 import { BADGES } from "@/lib/seed/badges";
 import { getProject } from "@/lib/seed/projects";
@@ -15,7 +19,7 @@ import { getTask } from "@/lib/seed/tasks";
 import { DEMO_WORKER } from "@/lib/seed/users";
 import { useForge } from "@/lib/store";
 import type { TaskSize } from "@/lib/types";
-import { cn, timeAgo } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const SIZES: TaskSize[] = ["S", "M", "L"];
@@ -24,10 +28,17 @@ export default function ProfilePage() {
   const hydrated = useHydrated();
   const completions = useForge((state) => state.completions);
   const translation = useForge((state) => state.translation);
+  const signals = useForge((state) => state.signals);
+  const tips = useForge((state) => state.tips);
 
   const reputation = useMemo(
     () => computeReputation(completions),
     [completions],
+  );
+
+  const standing = useMemo(
+    () => computeCommunity(completions, signals, tips),
+    [completions, signals, tips],
   );
 
   const recent = useMemo(
@@ -59,7 +70,9 @@ export default function ProfilePage() {
           <h1 className="font-display text-3xl leading-tight">
             {DEMO_WORKER.name}
           </h1>
-          <p className="text-sm text-ink-3">{DEMO_WORKER.location}</p>
+          <p className="text-sm text-ink-3">
+            {DEMO_WORKER.location} · {standing.level}
+          </p>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-2">
             {translation?.summary ?? DEMO_WORKER.bio}
           </p>
@@ -68,7 +81,11 @@ export default function ProfilePage() {
 
       {reputation.unlocked.L ? <SprintInvite /> : null}
 
-      <section className="mt-8 grid grid-cols-3 gap-3">
+      <div className="mt-8">
+        <LevelLadder standing={standing} />
+      </div>
+
+      <section className="mt-4 grid grid-cols-3 gap-3">
         {SIZES.map((size) => (
           <div key={size} className="surface-card p-4">
             <p className="font-display text-4xl leading-none">
@@ -107,6 +124,10 @@ export default function ProfilePage() {
         </section>
       ) : null}
 
+      <Section title="Teammates say">
+        <TeammateSignals standing={standing} />
+      </Section>
+
       <Section title="Skills demonstrated">
         {reputation.skills.length > 0 ? (
           <div className="flex flex-wrap gap-2">
@@ -132,6 +153,42 @@ export default function ProfilePage() {
           </div>
         </Section>
       ) : null}
+
+      <Section title="Knowledge shared">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat value={standing.tipsShared} label="Tips left on tasks" />
+          <Stat
+            value={standing.peopleHelped}
+            label="Teammates who can pick them up"
+          />
+          <Stat
+            value={standing.projectsContributed}
+            label="Teams contributed to"
+          />
+        </div>
+
+        {tips.length > 0 ? (
+          <ul className="mt-3 grid gap-2">
+            {tips.map((tip) => (
+              <li
+                key={tip.id}
+                className="rounded-2xl border border-go bg-go-soft/50 p-4"
+              >
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-ink-2">
+                  <Lightbulb className="size-3.5" aria-hidden />
+                  {getTask(tip.task_id)?.title ?? "A task"}
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed">{tip.text}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-ink-2">
+            After your next rep you can leave a tip on the task. It shows up for
+            whoever picks it up after you.
+          </p>
+        )}
+      </Section>
 
       <Section title="Badges">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -185,7 +242,7 @@ export default function ProfilePage() {
                     <p className="text-xs text-ink-3">
                       {getProject(task.project_id)?.company_name} ·{" "}
                       {SIZE_LABELS[task.size]} · completed{" "}
-                      {timeAgo(entry.completedAt)}
+                      <TimeAgo iso={entry.completedAt} />
                     </p>
                   </div>
                   <TierBadge size={task.size} withLabel={false} />
@@ -197,6 +254,15 @@ export default function ProfilePage() {
       </Section>
 
       <DemoControls />
+    </div>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="surface-card p-4">
+      <p className="font-display text-3xl leading-none">{value}</p>
+      <p className="mt-2 text-xs leading-snug text-ink-3">{label}</p>
     </div>
   );
 }
@@ -234,7 +300,7 @@ function SprintInvite() {
       </h2>
       <p className="mt-2 max-w-lg text-sm text-paper/80">
         LocalLoop wants you for a larger QA engagement — two weeks owning
-        quality for their v2 support model release.
+        quality for their v2 support model release. Andre put your name forward.
       </p>
       <ButtonLink
         href="/projects/p-localloop"

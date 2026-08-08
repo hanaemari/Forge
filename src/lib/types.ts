@@ -138,3 +138,60 @@ export interface TranslationInput {
   responsibilities: string[];
   rawDescription?: string;
 }
+
+// ─── Community layer ───────────────────────────────────────────────────────
+// Community in Forge comes from shared work, so every type below hangs off a
+// task, a project, or a completion — never off a social graph.
+
+/** Responsibility ladder, parallel to (not replacing) the S/M/L tier ladder. */
+export type CommunityLevel =
+  | "Contributor"
+  | "Teammate"
+  | "Project Lead"
+  | "Guide";
+
+export interface Contributor {
+  id: string;
+  name: string;
+  avatar: string;
+  /** Short display specialty, e.g. "QA" or "Operations". */
+  specialty: string;
+  primary_category: SkillCategory;
+  reps: number;
+  level: CommunityLevel;
+  project_ids: string[];
+  /** The task they're holding right now, if any. */
+  current_task_id?: string;
+  /** One line on where they came from — the transition, not a bio. */
+  came_from: string;
+  /** Reps completed per category, used for "done 4 like this". */
+  reps_by_category: Partial<Record<SkillCategory, number>>;
+}
+
+/** A seeded question/answer pair surfaced by the Learn From panel. */
+export interface Insight {
+  question: string;
+  answer: string;
+}
+
+/** Knowledge left attached to a task for whoever picks it up next. */
+export interface Tip {
+  id: string;
+  author_id: string;
+  task_id: string;
+  text: string;
+  created_at: string;
+}
+
+export interface TeamSignalKind {
+  id: string;
+  label: string;
+  icon: string;
+}
+
+/** One signal, left by one teammate, on one completed task. */
+export interface TeamSignalAward {
+  signal_id: string;
+  from_id: string;
+  task_id: string;
+}

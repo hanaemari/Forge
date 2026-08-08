@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, Check, X } from "lucide-react";
 import { useState } from "react";
+import { LearnFrom } from "@/components/community/learn-from";
+import { TipCallout } from "@/components/community/tip-callout";
 import { Button } from "@/components/ui/button";
 import { TierBadge } from "@/components/ui/tier";
 import { getProject } from "@/lib/seed/projects";
@@ -74,6 +76,12 @@ export function RepRunner({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          {/* Before you start: what the last person left, and who to ask. */}
+          <div className="mb-5 grid gap-2.5">
+            <TipCallout taskId={task.id} />
+            <LearnFrom task={task} />
+          </div>
+
           {!interactive ? (
             <div>
               <p className="text-sm leading-relaxed text-ink-2">

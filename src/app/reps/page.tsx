@@ -1,36 +1,48 @@
 "use client";
 
-import { CheckCircle2, Clock3, Hourglass } from "lucide-react";
+import { CheckCircle2, Clock3, Hourglass, Lightbulb } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { LearnFrom } from "@/components/community/learn-from";
+import { LeaveTip } from "@/components/reps/leave-tip";
 import { RepComplete } from "@/components/reps/rep-complete";
 import { RepRunner } from "@/components/reps/rep-runner";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { TierBadge } from "@/components/ui/tier";
+import { TimeAgo } from "@/components/ui/time-ago";
+import { computeCommunity, type CommunityStanding } from "@/lib/community";
 import { computeReputation, type Reputation } from "@/lib/reputation";
 import { getProject } from "@/lib/seed/projects";
 import { getTask } from "@/lib/seed/tasks";
 import { useForge } from "@/lib/store";
-import type { Application, Task } from "@/lib/types";
-import { timeAgo } from "@/lib/utils";
+import type { Application, Task, TeamSignalAward } from "@/lib/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
 /** How long the seeded owner "takes" to look at a request. */
 const OWNER_REVIEW_MS = 1400;
 
+interface Celebration {
+  task: Task;
+  before: Reputation;
+  after: Reputation;
+  signals: TeamSignalAward[];
+  communityBefore: CommunityStanding;
+  communityAfter: CommunityStanding;
+}
+
 export default function RepsPage() {
   const hydrated = useHydrated();
   const applications = useForge((state) => state.applications);
   const completions = useForge((state) => state.completions);
+  const signals = useForge((state) => state.signals);
+  const tips = useForge((state) => state.tips);
   const setApplicationStatus = useForge((state) => state.setApplicationStatus);
   const completeTask = useForge((state) => state.completeTask);
+  const leaveTip = useForge((state) => state.leaveTip);
 
   const [running, setRunning] = useState<Task | null>(null);
-  const [celebration, setCelebration] = useState<{
-    task: Task;
-    before: Reputation;
-    after: Reputation;
-  } | null>(null);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const [tipTask, setTipTask] = useState<Task | null>(null);
 
   const pendingIds = applications
     .filter((app) => app.status === "interested")
@@ -62,17 +74,27 @@ export default function RepsPage() {
 
   function finishRep(task: Task) {
     const before = computeReputation(completions);
+    const communityBefore = computeCommunity(completions, signals, tips);
+
     completeTask(task.id);
-    const after = computeReputation([
-      ...completions,
-      { taskId: task.id, completedAt: new Date().toISOString() },
-    ]);
+
+    // Read back from the store so the awarded signals are exactly the ones
+    // that were persisted, rather than a second guess at the same rules.
+    const next = useForge.getState();
     setRunning(null);
-    setCelebration({ task, before, after });
+    setCelebration({
+      task,
+      before,
+      after: computeReputation(next.completions),
+      signals: next.signals.filter((award) => award.task_id === task.id),
+      communityBefore,
+      communityAfter: computeCommunity(next.completions, next.signals, next.tips),
+    });
   }
 
   if (!hydrated) return <RepsSkeleton />;
 
+  const tippedTaskIds = new Set(tips.map((tip) => tip.task_id));
   const empty =
     groups.pending.length + groups.active.length + groups.done.length === 0;
 
@@ -103,6 +125,7 @@ export default function RepsPage() {
         title="Ready to start"
         icon={<Clock3 className="size-4" aria-hidden />}
         entries={groups.active}
+        withLearnFrom
         action={(task) => (
           <Button size="sm" variant="accent" onClick={() => setRunning(task)}>
             Start rep
@@ -126,7 +149,17 @@ export default function RepsPage() {
         title="Completed"
         icon={<CheckCircle2 className="size-4" aria-hidden />}
         entries={groups.done}
-        action={() => <Chip tone="go">Done</Chip>}
+        action={(task) => (
+          <div className="flex items-center gap-2">
+            {tippedTaskIds.has(task.id) ? (
+              <Chip>
+                <Lightbulb className="size-3" aria-hidden />
+                Tip left
+              </Chip>
+            ) : null}
+            <Chip tone="go">Done</Chip>
+          </div>
+        )}
       />
 
       {running ? (
@@ -142,7 +175,22 @@ export default function RepsPage() {
           task={celebration.task}
           before={celebration.before}
           after={celebration.after}
+          signals={celebration.signals}
+          communityBefore={celebration.communityBefore}
+          communityAfter={celebration.communityAfter}
+          onLeaveTip={() => {
+            setTipTask(celebration.task);
+            setCelebration(null);
+          }}
           onClose={() => setCelebration(null)}
+        />
+      ) : null}
+
+      {tipTask ? (
+        <LeaveTip
+          task={tipTask}
+          onSave={(text) => leaveTip(tipTask.id, text)}
+          onSkip={() => setTipTask(null)}
         />
       ) : null}
     </div>
@@ -154,11 +202,13 @@ function Section({
   icon,
   entries,
   action,
+  withLearnFrom = false,
 }: {
   title: string;
   icon: React.ReactNode;
   entries: { app: Application; task: Task }[];
   action: (task: Task) => React.ReactNode;
+  withLearnFrom?: boolean;
 }) {
   if (entries.length === 0) return null;
 
@@ -174,24 +224,29 @@ function Section({
         {entries.map(({ app, task }) => {
           const project = getProject(task.project_id);
           return (
-            <li
-              key={app.id}
-              className="surface-card flex flex-wrap items-center gap-3 p-4"
-            >
-              <span className="text-xl" aria-hidden>
-                {project?.logo}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-lg leading-tight">
-                  {task.title}
-                </p>
-                <p className="mt-0.5 text-xs text-ink-3">
-                  {project?.company_name} · {task.duration_text} ·{" "}
-                  {timeAgo(app.completed_at ?? app.created_at)}
-                </p>
+            <li key={app.id} className="surface-card p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xl" aria-hidden>
+                  {project?.logo}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-lg leading-tight">
+                    {task.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-3">
+                    {project?.company_name} · {task.duration_text} ·{" "}
+                    <TimeAgo iso={app.completed_at ?? app.created_at} />
+                  </p>
+                </div>
+                <TierBadge size={task.size} withLabel={false} />
+                {action(task)}
               </div>
-              <TierBadge size={task.size} withLabel={false} />
-              {action(task)}
+
+              {withLearnFrom ? (
+                <div className="mt-3 border-t border-line pt-3">
+                  <LearnFrom task={task} />
+                </div>
+              ) : null}
             </li>
           );
         })}
