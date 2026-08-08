@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces — warm neutral paper */
+  --color-paper: #f4efe7;
+  --color-paper-2: #eae2d5;
+  --color-surface: #fffdf8;
+  --color-line: #ddd3c3;
+  --color-line-strong: #c6b9a4;
+
+  /* Ink */
+  --color-ink: #16130f;
+  --color-ink-2: #5a5047;
+  --color-ink-3: #8a7e70;
+
+  /* Accent — ember */
+  --color-ember: #e8542b;
+  --color-ember-dark: #b93c17;
+  --color-ember-soft: #fbe4da;
+
+  /* Tier heat scale: S warm -> L hot */
+  --color-tier-s: #d99a12;
+  --color-tier-s-soft: #fbeecd;
+  --color-tier-m: #e8542b;
+  --color-tier-m-soft: #fbe0d6;
+  --color-tier-l: #a81d43;
+  --color-tier-l-soft: #f8dae2;
+
+  /* Signals */
+  --color-go: #2f7d55;
+  --color-go-soft: #dcefe3;
+
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 22px;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Tactile grain over the warm paper */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Card surfaces read as physical objects: hard offset shadow, no blur haze */
+@utility surface-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 0 0 var(--color-line-strong);
+}
+
+@utility surface-raised {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  box-shadow: 6px 6px 0 0 var(--color-ink);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
